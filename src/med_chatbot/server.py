@@ -1,69 +1,37 @@
+"""Web API: python -m med_chatbot.server"""
+import uvicorn
 from fastapi import FastAPI
-import torch
-import random
-import pandas as pd
-from pydantic import BaseModel
-from model import RNN_model
-import nltk_utils
-import time
+from pydantic import BaseModel, Field
 
-# Initialize FastAPI app
-app = FastAPI()
+from med_chatbot.predictor import Predictor
 
-# Load dataset
-df = pd.read_csv("Symptom2Disease.csv").drop_duplicates()
-df.drop("Unnamed: 0", axis=1, inplace=True)
+DISCLAIMER = ("This is a demo, not medical advice. See a doctor for a diagnosis. "
+              "In an emergency, call your local emergency number.")
+NOT_SURE = ("I can't match this to a condition I know. Describe your symptoms in more detail, "
+            "or see a doctor if you are worried.")
 
-# Train-test split
-train_data, test_data = train_test_split(df, test_size=0.15, random_state=42)
 
-# Class names for disease prediction
-class_names = {
-    0: "Acne", 1: "Arthritis", 2: "Bronchial Asthma", 3: "Cervical spondylosis",
-    4: "Chicken pox", 5: "Common Cold", 6: "Dengue", 7: "Dimorphic Hemorrhoids",
-    8: "Fungal infection", 9: "Hypertension", 10: "Impetigo", 11: "Jaundice",
-    12: "Malaria", 13: "Migraine", 14: "Pneumonia", 15: "Psoriasis",
-    16: "Typhoid", 17: "Varicose Veins", 18: "Allergy", 19: "Diabetes",
-    20: "Drug Reaction", 21: "GERD", 22: "Peptic Ulcer", 23: "UTI"
-}
-
-# Load trained model
-model = RNN_model()
-model.load_state_dict(torch.load("pretrained_symptom_model.pth", map_location=torch.device("cpu")))
-model.eval()
-
-# Disease Advice Dictionary
-disease_advice = {
-    "Acne": "Maintain a proper skincare routine and avoid touching affected areas.",
-    "Arthritis": "Stay active with gentle exercises and consult a rheumatologist.",
-    "Bronchial Asthma": "Follow prescribed inhalers, avoid smoke/allergens, and track symptoms.",
-    "Cervical spondylosis": "Use ergonomic support, do neck exercises, and consult physiotherapy.",
-    "Migraine": "Identify triggers, manage stress, and consult a neurologist.",
-    "Diabetes": "Monitor blood sugar, maintain a balanced diet, and follow medication plans.",
-    "UTI": "Stay hydrated, take prescribed antibiotics, and maintain hygiene.",
-}
-
-# Input Schema for Chatbot Query
 class ChatQuery(BaseModel):
-    message: str
+    message: str = Field(min_length=1, max_length=2000)
 
 
-@app.post("/predict")
-async def predict_disease(query: ChatQuery):
-    """Predicts disease based on symptoms using NLP processing"""
-    transform_text = nltk_utils.vectorizer().transform([query.message])
-    transform_text = torch.tensor(transform_text.toarray()).to(torch.float32)
+def create_app(predictor):
+    app = FastAPI(title="Medical Chatbot API", description=DISCLAIMER)
 
-    with torch.no_grad():
-        y_logits = model(transform_text)
-        pred_prob = torch.argmax(torch.softmax(y_logits, dim=1), dim=1)
+    @app.get("/")
+    def root():
+        return {"message": "Welcome to the Medical Chatbot API. Try it at /docs", "disclaimer": DISCLAIMER}
 
-    disease = class_names[pred_prob.item()]
-    advice = disease_advice.get(disease, "Consult a doctor for professional diagnosis.")
-    
-    return {"prediction": disease, "advice": advice}
+    @app.post("/predict")
+    def predict(query: ChatQuery):
+        result = predictor.predict(query.message)
+        if result is None:
+            return {"prediction": None, "score": None, "advice": NOT_SURE, "disclaimer": DISCLAIMER}
+        return {"prediction": result.condition, "score": result.score,
+                "advice": result.advice, "disclaimer": DISCLAIMER}
+
+    return app
 
 
-@app.get("/")
-async def root():
-    return {"message": "Welcome to the Medical Chatbot API"}
+if __name__ == "__main__":
+    uvicorn.run(create_app(Predictor()), host="127.0.0.1", port=8000)

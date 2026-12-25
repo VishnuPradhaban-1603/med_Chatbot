@@ -1,15 +1,16 @@
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+"""The neural network."""
+from torch import nn
 
-class RNN_model(nn.Module):
-    """Recurrent Neural Network Model for Symptom Analysis"""
-    
-    def __init__(self, input_size=5000, hidden_size=128, output_size=24):
-        super(RNN_model, self).__init__()
-        self.lstm = nn.LSTM(input_size, hidden_size, batch_first=True)
-        self.fc = nn.Linear(hidden_size, output_size)
+
+class SymptomModel(nn.Module):
+    """A small RNN. The sizes and layer names must match the saved model file."""
+
+    def __init__(self, input_size=1080, hidden_size=240, output_size=24):
+        super().__init__()
+        self.rnn = nn.RNN(input_size, hidden_size, batch_first=True)
+        self.output = nn.Linear(hidden_size, output_size)
 
     def forward(self, x):
-        _, (hidden, _) = self.lstm(x)
-        return self.fc(hidden.squeeze(0))
+        """x: (batch, input_size). Each text is a sequence of length one."""
+        hidden, _ = self.rnn(x.unsqueeze(1))
+        return self.output(hidden.squeeze(1))
