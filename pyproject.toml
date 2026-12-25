@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "med-chatbot"
+version = "0.1.0"
+description = "Demo API that matches a symptom description to one of 24 conditions"
+requires-python = ">=3.10"
+dependencies = ["fastapi", "uvicorn", "torch", "scikit-learn", "nltk>=3.9", "pandas"]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
