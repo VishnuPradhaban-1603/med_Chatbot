@@ -1,51 +1,117 @@
-# Medical Chatbot Project 
+# Medical Chatbot API
 
-## Introduction
-Welcome to the project overview for the Medical Chatbot project. This document outlines the purpose, scope, and key objectives of the project.
+A small demo that reads a description of symptoms and suggests which of 24
+conditions it matches best, with short general advice.
 
-## Project Name
-med_Chatbot - Medical Chatbot
+> **This is a learning project, not medical advice.** It only knows 24
+> conditions and can be confidently wrong. It does not recognise emergencies
+> such as heart attacks. In an emergency, call your local emergency number.
 
-## Project Description
-Developed and customized an AI-powered Medical Chatbot with advanced NLP, Transformers (BERT), and AI-driven multi-symptom analysis for improved accuracy. Integrated a FastAPI-based backend with a React.js front-end, allowing real-time medical assistance. Upgraded chatbot with Agentic AI (ChatGPT) for conversational diagnosis, FHIR-compliant EHR integration, and medical API connections (WHO, Mayo Clinic) for enhanced health insights. Optimized model inference, reducing processing time by 40%, while enabling secure AWS/GCP-based deployment for large-scale users.
+## Credits
 
+This project builds on [Medical_chatbot](https://github.com/Monsurat-Onabajo/Medical_chatbot)
+by Monsurat Onabajo. The training notebook, trained model, dataset file and
+advice texts come from that project, which also has a
+[live demo](https://huggingface.co/spaces/OnabajoMonsurat/Medical_Diagnosis_Chatbot).
 
-## Key Enhancements:
-	•	FastAPI Backend for better request handling.
-	•	Optimized NLP pipeline using pre-trained embeddings.
-	•	Multi-Symptom Analysis for improved diagnostic accuracy.
-	•	Agentic AI Model integration for conversational responses.
-	•	Streamlined Deployment using Hugging Face Spaces.
+This repository adds a FastAPI web API, a "not sure" answer for unclear
+messages, a training script and tests.
 
-## Key Objectives
-- **Deliver Accurate Information:** Provide users with up-to-date and trustworthy medical information.
-- **Symptom Analysis:** Enable users to describe their symptoms and receive preliminary insights into potential health concerns.
-- **Emergency Guidance:** Offer appropriate guidance for emergency situations and immediate medical attention.
-- **User-Friendly Interaction:** Ensure a user-friendly and intuitive chatbot interface for easy interaction.
-- **Referral to Professionals:** Direct users to consult medical professionals for accurate diagnosis and treatment plans.
+## Example
 
-## Scope
-The project will cover the development of a conversational AI chatbot focused on providing medical information and initial assessments. It will not replace professional medical advice or diagnosis.
+Request to `POST /predict`:
 
-## Features
-- **Real-time Responses:** Instantly respond to user queries and concerns with relevant medical information.
-- **Symptom Checker:** Assist users in analyzing their symptoms and suggesting potential conditions.
-- **Emergency Support:** Provide clear instructions for emergency situations and advise users to seek immediate medical help.
-- **Interactive Interface:** Offer a user-friendly chat interface to engage users in meaningful health-related conversations.
+```json
+{"message": "I have an itchy red rash with dry scaly patches on my elbows"}
+```
 
-## Technologies Used
-- **Python:** The primary programming language for the project's development.
-- **Natural Language Processing (NLP) Technologies (NLTK, ChatGPT):** Was used to understand and preprocess user input.
-- **Machine Learning - (Pytorch):** Was used to enhance the accuracy and effectiveness of symptom analysis.
-- **Backend Development (Python):** Was used to manage user data and responses.
-- **Web Interface (Gradio):** Provided an intuitive platform for users to interact with the chatbot.
-- **Deployment:** This model was deployed on hugging face space
+Response:
 
-## Deployment
-To use the model Live: Click [Here](https://huggingface.co/spaces/OnabajoMonsurat/Medical_Diagnosis_Chatbot)
+```json
+{
+  "prediction": "Psoriasis",
+  "score": 0.926,
+  "advice": "Moisturize, use prescribed creams, and avoid triggers. Consult a dermatologist for effective management.",
+  "disclaimer": "This is a demo, not medical advice. ..."
+}
+```
 
-## Contact Information
-For inquiries or more information about the Medical Chatbot project, please contact vishnu pradhaban jawahar at vishnujordanms24@gmail.com
+If no condition scores at least 0.5, `prediction` is `null` and the reply asks for more detail.
 
+## Setup
 
+Needs Python 3.10 or newer. Run these from the project folder:
 
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+## Run
+
+```bash
+python -m med_chatbot.server
+```
+
+Open <http://localhost:8000/docs> to try it in your browser. The first start
+downloads two small word lists from NLTK.
+
+## How it works
+
+1. **Clean the text:** split it into words, drop common ones such as "the", and shorten the rest to their stems ("itching" becomes "itch").
+2. **Turn it into numbers:** TF-IDF gives each of 1,080 known words a weight. Rarer words count more.
+3. **Predict:** a small neural network (an RNN built with PyTorch) scores all 24 conditions.
+4. **Answer:** return the best match with its advice, or say it isn't sure.
+
+## Accuracy
+
+On the 173 test descriptions, the API is right on 170, unsure on 2 and wrong on 1.
+
+Expect worse results in real use. The dataset has only about 1,150 different
+descriptions, and many are reworded versions of each other, so the test is
+easier than real messages. For example, "I have a headache" gives Hypertension
+with a score of 0.93.
+
+## Train a new model
+
+```bash
+python -m med_chatbot.train models/new_model.pth
+```
+
+To use it, replace `models/symptom_model.pth` with the new file.
+
+## Test
+
+```bash
+pytest
+```
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `src/med_chatbot/server.py` | Web API |
+| `src/med_chatbot/predictor.py` | Turns a message into a prediction |
+| `src/med_chatbot/model.py` | The neural network |
+| `src/med_chatbot/text.py` | Text cleaning and TF-IDF |
+| `src/med_chatbot/train.py` | Training script |
+| `src/med_chatbot/data.py` | Loads the data files |
+| `data/` | Dataset, condition names and advice |
+| `models/` | Trained model |
+| `notebooks/` | The original training notebook, kept for reference. It expects the old file layout |
+| `tests/` | Tests |
+
+## Ideas for later
+
+- Recognise emergency symptoms and answer with clear instructions
+- A chat page in the browser
+- More conditions and more varied training data
+
+## Branches
+
+- `main`: stable code
+- `development`: finished work is merged and tested here first
+
+Create a branch from `development` for each change and open a pull request into
+`development`. When it is tested, open one from `development` to `main`.
